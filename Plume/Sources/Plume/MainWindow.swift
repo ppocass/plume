@@ -126,7 +126,13 @@ struct MainView: View {
                 case .settings: SettingsView()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // minWidth/minHeight à 0 : aucune page n'impose sa taille minimale
+            // à la fenêtre. Sans ça, une page dont le texte « se plie » (la
+            // page Réunions vide) calcule sa hauteur à une largeur de presque
+            // zéro, exige ~1800 pt, et la fenêtre déborde de l'écran puis
+            // revient se coller à la barre des menus quand on la déplace.
+            // (Ne pas passer par `sizingOptions = []` : la sidebar disparaît.)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             .background(Color(nsColor: .windowBackgroundColor))
         }
         .navigationTitle(navigation.selection.title)
