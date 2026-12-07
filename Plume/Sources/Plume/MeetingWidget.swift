@@ -188,8 +188,16 @@ final class MeetingWidgetModel: ObservableObject {
     static let panelSize = NSSize(width: 420, height: 300)
     static let endedSize = NSSize(width: 360, height: 112)
     static let messageSize = NSSize(width: 300, height: 44)
-    /// La marge autour du contenu, pour l'ombre.
-    static let inset: CGFloat = 10
+    /// La marge autour du contenu, pour l'ombre (rayon 14, décalée de 5 pt).
+    /// Elle était de 10 pt : l'ombre se faisait couper par les bords de la
+    /// fenêtre et dessinait un carré autour du rond.
+    static let inset: CGFloat = 34
+    /// L'ancienne marge : la position enregistrée (`meetingWidgetOrigin`) est
+    /// celle d'une fenêtre à 10 pt de marge. On garde ce repère pour que le
+    /// widget reste exactement là où on l'a rangé.
+    static let legacyInset: CGFloat = 10
+    /// Le décalage entre l'ancienne et la nouvelle fenêtre.
+    static var shadowShift: CGFloat { inset - legacyInset }
 
     var size: NSSize {
         let content: NSSize
@@ -241,15 +249,20 @@ final class MeetingPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     func place(size: NSSize) {
+        // `origin` : le coin de l'ancienne fenêtre (marge de 10 pt). La
+        // fenêtre réelle est plus grande de `shadowShift` de chaque côté : seule
+        // l'ombre peut dépasser du bord de l'écran, jamais le widget.
+        let shift = MeetingWidgetModel.shadowShift
+        let visibleSize = NSSize(width: size.width - 2 * shift, height: size.height - 2 * shift)
         var origin = savedOrigin ?? defaultOrigin
         // Toujours entièrement visible, même si l'écran a changé depuis.
         if let screen = NSScreen.screens.first(where: { $0.visibleFrame.contains(origin) }) ?? NSScreen.main {
             let v = screen.visibleFrame
-            origin.x = min(max(origin.x, v.minX), v.maxX - size.width)
-            origin.y = min(max(origin.y, v.minY), v.maxY - size.height)
+            origin.x = min(max(origin.x, v.minX), v.maxX - visibleSize.width)
+            origin.y = min(max(origin.y, v.minY), v.maxY - visibleSize.height)
         }
         placing = true
-        setFrame(NSRect(origin: origin, size: size), display: true)
+        setFrame(NSRect(origin: NSPoint(x: origin.x - shift, y: origin.y - shift), size: size), display: true)
         placing = false
     }
 
@@ -267,7 +280,9 @@ final class MeetingPanel: NSPanel {
 
     private func rememberOrigin() {
         guard !placing else { return }
-        UserDefaults.standard.set(NSStringFromPoint(frame.origin), forKey: Self.originKey)
+        let shift = MeetingWidgetModel.shadowShift
+        let origin = NSPoint(x: frame.origin.x + shift, y: frame.origin.y + shift)
+        UserDefaults.standard.set(NSStringFromPoint(origin), forKey: Self.originKey)
     }
 }
 

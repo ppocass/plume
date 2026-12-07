@@ -85,9 +85,22 @@ final class PillPanel: NSPanel {
     /// La fenêtre est **plus large que la carte** : sans cette marge, l'ombre
     /// se fait couper par le bord de la fenêtre et dessine un rectangle à
     /// angles droits (le défaut signalé par l'utilisateur le 04/11).
-    static let shadowMargin: CGFloat = 26
-    /// Marge verticale : l'ombre descend sous la carte.
+    ///
+    /// 34 pt : l'ombre (rayon 14, décalée de 5 pt vers le bas) s'étale sur
+    /// ~28 pt. À 26, elle touchait encore le bord sur les fonds clairs.
+    static let shadowMargin: CGFloat = 34
+    /// Marge verticale des styles du haut : l'ombre descend sous la carte.
     static let shadowMarginBottom: CGFloat = 26
+    /// Style « en bas » : place SOUS la carte pour l'ombre. Avec seulement
+    /// quelques points, l'ombre était coupée net par le bas de la fenêtre et
+    /// dessinait un rectangle autour de la pastille, très visible sur un fond
+    /// clair ou animé. La fenêtre descend d'autant : la carte reste exactement
+    /// à la même place à l'écran (20 pt au-dessus du Dock).
+    static let bottomRoomBelow: CGFloat = 34
+    /// Style « en bas » : place AU-DESSUS de la carte (l'ombre y monte de ~23 pt).
+    static let bottomRoomAbove: CGFloat = 26
+    /// Où le bas de la carte se pose, au-dessus du bord de la zone visible.
+    static let bottomCardLift: CGFloat = 20
 
     private func panelSize(for phase: PillPhase) -> NSSize {
         // Largeurs : 276 pour l'encoche (un peu plus étroite, demande ),
@@ -95,8 +108,9 @@ final class PillPanel: NSPanel {
         let card: NSSize = phase.showsPreview
             ? Self.previewSize
             : (pillStyle == .notch ? NSSize(width: 276, height: 64) : Self.pillSize)
+        let extraHeight = pillStyle.hangsFromTop ? Self.shadowMarginBottom : Self.bottomRoomAbove + Self.bottomRoomBelow
         return NSSize(width: card.width + Self.shadowMargin * 2,
-                      height: card.height + Self.shadowMarginBottom)
+                      height: card.height + extraHeight)
     }
 
     /// Le cadre cible d'une taille donnée, selon le style.
@@ -110,7 +124,11 @@ final class PillPanel: NSPanel {
     /// vue qui réserve ensuite l'espace voulu (`padding`), ce qui permet à la
     /// carte « encoche » de coller au bord et à la pastille « en haut » de
     /// garder son arrondi complet sous la barre des menus.
+    /// **Autotest seulement** : la pastille vit loin hors de l'écran (invisible).
+    static var offscreenForTests = false
+
     private func targetFrame(size: NSSize) -> NSRect {
+        if Self.offscreenForTests { return NSRect(origin: NSPoint(x: -30_000, y: -30_000), size: size) }
         guard let workScreen else { return NSRect(origin: .zero, size: size) }
         let visible = workScreen.visibleFrame
         let x = visible.midX - size.width / 2
@@ -119,7 +137,7 @@ final class PillPanel: NSPanel {
         case .bottom:
             let bottom = isVisible && frame.size.height > 0
                 ? frame.minY
-                : visible.minY + 14
+                : visible.minY + Self.bottomCardLift - Self.bottomRoomBelow
             return NSRect(x: x, y: bottom, width: size.width, height: size.height)
         case .top, .notch:
             let maxTop = isVisible && frame.size.height > 0 ? frame.maxY : workScreen.frame.maxY
@@ -349,8 +367,8 @@ struct PillView: View {
                 // pour s'étaler. Sans elle, le bord de la fenêtre la **coupe
                 // net** — et on voit un rectangle sombre à angles droits autour
                 // de la carte, ce que l'utilisateur a entouré en rouge.
-                .padding(.horizontal, 26)
-                .padding(hangsFromTop ? .top : .bottom, hangsFromTop ? topInset : 6)
+                .padding(.horizontal, PillPanel.shadowMargin)
+                .padding(hangsFromTop ? .top : .bottom, hangsFromTop ? topInset : PillPanel.bottomRoomBelow)
                 .padding(.bottom, hangsFromTop ? 26 : 0)
             }
         }
