@@ -70,6 +70,13 @@ final class DictationController: ObservableObject {
     let meter = LevelMeter()
 
     static let doubleTapWindow: TimeInterval = 0.3
+
+    /// **Autotest seulement** (`--dictation-selftest`) : pas de micro réel ni de
+    /// question d'autorisation, aucun son, aucun collage dans les apps ouvertes
+    /// (le texte va seulement dans l'historique du dossier de test).
+    static var selfTest = false
+    /// Autotest : passer aussi par le lissage (réseau). Coupé par défaut.
+    static var selfTestPolish = false
     /// Garde-fou : une dictée oubliée s'arrête toute seule au bout de 10 min.
     static let maxRecordingSeconds: TimeInterval = 600
 
@@ -212,7 +219,7 @@ final class DictationController: ObservableObject {
             Task.detached { try? await SpeechEngine.shared.ensureRunning() }
             return
         }
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        switch Self.selfTest && ProcessInfo.processInfo.environment["PLUME_SELFTEST_MIC"] != "1" ? .authorized : AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             break
         case .notDetermined:
@@ -240,7 +247,7 @@ final class DictationController: ObservableObject {
         recordingStartedAt = Date()
         phase = .recording
         PillPanel.shared.present()
-        if Prefs.shared.soundsEnabled { NSSound(named: "Tink")?.play() }
+        if Prefs.shared.soundsEnabled && !Self.selfTest { NSSound(named: "Tink")?.play() }
 
         // Le modèle se charge PENDANT qu'on parle.
         let model = ModelStore.active
@@ -273,7 +280,7 @@ final class DictationController: ObservableObject {
         _ = recorder.stop()
         recordingStartedAt = nil
         Log.info("dictée annulée (double appui)")
-        if Prefs.shared.soundsEnabled { NSSound(named: "Pop")?.play() }
+        if Prefs.shared.soundsEnabled && !Self.selfTest { NSSound(named: "Pop")?.play() }
         Task.detached { await SpeechEngine.shared.scheduleIdleRelease(after: Prefs.idleSeconds) }
         hide()
     }
@@ -286,9 +293,9 @@ final class DictationController: ObservableObject {
         recordingStartedAt = nil
         isProcessing = true
         phase = .processing
-        if Prefs.shared.soundsEnabled { NSSound(named: "Bottle")?.play() }
+        if Prefs.shared.soundsEnabled && !Self.selfTest { NSSound(named: "Bottle")?.play() }
         let language = Prefs.shared.effectiveLanguage
-        let polishOn = Prefs.shared.polishEnabled
+        let polishOn = Self.selfTest ? Self.selfTestPolish : Prefs.shared.polishEnabled
         let leet = isLeetRun
         isLeetRun = false
         let live = self.live
@@ -387,6 +394,15 @@ final class DictationController: ObservableObject {
 
         // Le champ visé est celui où est le curseur MAINTENANT (on a pu
         // changer d'app pendant la dictée).
+        if Self.selfTest {
+            // Autotest : rien n'est collé nulle part, la dictée finit comme une
+            // dictée collée (même pastille, même historique).
+            HistoryStore.shared.add(Dictation(date: Date(), text: paste, raw: raw, polished: polished,
+                                              pasted: false, appName: "autotest", audioSeconds: seconds,
+                                              leet: leetLevel != nil))
+            show(.pasted, for: 0.9)
+            return
+        }
         let target = TextInserter.currentTarget()
         let shouldPaste = target.editable != false && target.bundleID != Bundle.main.bundleIdentifier
         Log.info("cible : \(target.appName ?? "?") rôle \(target.role ?? "?") éditable \(target.editable.map { String($0) } ?? "?") → \(shouldPaste ? "collage" : "historique")")

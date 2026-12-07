@@ -27,6 +27,22 @@ enum PlumeMain {
             let report = args[i + 2]
             MainActor.assumeIsolated { MeetingSelfTest.run(seconds: seconds, report: report) }
         }
+        if let i = args.firstIndex(of: "--dictation-selftest"), i + 3 < args.count {
+            // Comme `--unit-tests` : les données de test d'abord, avant que quoi
+            // que ce soit lise le vrai historique. Les modèles installés restent
+            // visibles (lien, lecture seule) pour que le moteur démarre.
+            let fm = FileManager.default
+            let scratch = fm.temporaryDirectory.appendingPathComponent("plume-dictees-\(UUID().uuidString)", isDirectory: true)
+            try? fm.createDirectory(at: scratch, withIntermediateDirectories: true)
+            let realModels = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Plume/Models", isDirectory: true)
+            if fm.fileExists(atPath: realModels.path) {
+                try? fm.createSymbolicLink(at: scratch.appendingPathComponent("Models"), withDestinationURL: realModels)
+            }
+            setenv("PLUME_DATA_DIR", scratch.path, 1)
+            let count = Int(args[i + 2]) ?? 20
+            MainActor.assumeIsolated { DictationSelfTest.run(wav: args[i + 1], count: count, report: args[i + 3]) }
+        }
         if args.contains("--update-dry-run") {
             Task { exit(await Updater.dryRun()) }
             dispatchMain()
