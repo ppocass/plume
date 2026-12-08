@@ -13,6 +13,9 @@
 # Réglages Système → Confidentialité et sécurité au premier lancement.
 # Usage : ./make-dmg.sh
 set -e
+# Compiler avec les Command Line Tools (SDK 26.5) : avec la chaine d'Xcode 27, swift build
+# marque le binaire « SDK 14 » et macOS redonne l'ancien style (barre laterale non flottante).
+[ -d /Library/Developer/CommandLineTools ] && export DEVELOPER_DIR=/Library/Developer/CommandLineTools
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 PKG="$ROOT/Plume"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$PKG/Info.plist")
