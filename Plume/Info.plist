@@ -10,6 +10,8 @@
 	<string>Plume</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>Plume</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.ppocass.plume</string>
 	<key>CFBundleLocalizations</key>

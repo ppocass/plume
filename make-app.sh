@@ -30,6 +30,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$PKG/.build/release/Plume" "$APP/Contents/MacOS/Plume"
 cp "$PKG/Info.plist" "$APP/Contents/Info.plist"
 cp "$PKG/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "$PKG/Assets.car" "$APP/Contents/Resources/Assets.car"   # icone macOS 26 (Icone/Plume.icon)
 cp -R "$PKG/Resources/"*.lproj "$APP/Contents/Resources/"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 [ -n "$BUNDLE_ID" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP/Contents/Info.plist"
